@@ -514,18 +514,24 @@ export default function LandingPage() {
           <p className="text-xs text-slate-500">
             © 2026 FetchDocs. Secure Client Document Collection for UK Accounting Practices.
           </p>
-          <div className="flex gap-6 text-xs font-medium text-slate-600">
+          <div className="flex flex-wrap justify-center gap-5 text-xs font-medium text-slate-600">
             <a href="#pricing" className="hover:text-slate-900">
               Pricing
             </a>
             <a href="#faq" className="hover:text-slate-900">
               FAQ
             </a>
+            <Link href="/privacy" className="hover:text-slate-900">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-slate-900">
+              Terms
+            </Link>
+            <Link href="/dpa" className="hover:text-slate-900">
+              UK GDPR DPA
+            </Link>
             <Link href="/login" className="hover:text-slate-900">
               Sign In
-            </Link>
-            <Link href="/signup" className="hover:text-slate-900">
-              Create Account
             </Link>
           </div>
         </div>
@@ -533,3 +539,4 @@ export default function LandingPage() {
     </div>
   )
 }
+
