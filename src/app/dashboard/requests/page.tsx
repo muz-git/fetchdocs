@@ -1,9 +1,9 @@
-import { Suspense } from 'react'
+﻿import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 import { CreateRequestForm } from './CreateRequestForm'
 
 async function RequestsContent() {
@@ -33,7 +33,7 @@ async function RequestsContent() {
       .order('created_at', { ascending: false }),
     supabase
       .from('organization_members')
-      .select('organization_id, organizations(plan, trial_ends_at)')
+      .select('organization_id, organizations(plan, subscription_status, trial_ends_at)')
       .eq('user_id', user.id)
       .single(),
   ])
@@ -42,7 +42,7 @@ async function RequestsContent() {
     ? membership.organizations[0]
     : membership?.organizations
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
 
   const monthlyUsed = (requests ?? []).filter(
     (r) => new Date(r.created_at) >= startOfMonth
@@ -63,7 +63,7 @@ async function RequestsContent() {
         </div>
 
         {/* Plan Usage Pill */}
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:min-w-[260px]">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:min-w-[270px]">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="text-emerald-700">{planConfig.name} Plan ({planConfig.priceLabel})</span>
             <span className={isAtLimit ? 'text-rose-600' : 'text-slate-600'}>
@@ -89,7 +89,12 @@ async function RequestsContent() {
         </div>
       </div>
 
-      <CreateRequestForm clients={clients ?? []} />
+      <CreateRequestForm
+        clients={clients ?? []}
+        isAtLimit={isAtLimit}
+        planName={planConfig.name}
+        monthlyLimit={limit}
+      />
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">

@@ -1,4 +1,4 @@
-export type PlanId = 'starter' | 'practice' | 'firm'
+﻿export type PlanId = 'starter' | 'practice' | 'firm'
 
 export interface PlanConfig {
   id: PlanId
@@ -61,6 +61,29 @@ export function getPlanConfig(plan?: string | null): PlanConfig {
     return PLANS[plan]
   }
   return PLANS.starter
+}
+
+export function resolveEffectivePlan(org?: {
+  plan?: string | null
+  subscription_status?: string | null
+  trial_ends_at?: string | null
+} | null): PlanConfig {
+  if (!org) return PLANS.starter
+
+  const status = org.subscription_status?.toLowerCase()
+  const hasActiveTrial =
+    org.trial_ends_at ? new Date(org.trial_ends_at) > new Date() : false
+
+  // If a subscription explicitly ended/cancelled and trial is over, enforce Starter caps
+  if (
+    status &&
+    !['active', 'trialing'].includes(status) &&
+    !hasActiveTrial
+  ) {
+    return PLANS.starter
+  }
+
+  return getPlanConfig(org.plan)
 }
 
 export function getStripePriceId(plan: PlanId): string | undefined {

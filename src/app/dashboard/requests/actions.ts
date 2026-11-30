@@ -1,11 +1,11 @@
-'use server'
+﻿'use server'
 
 import crypto from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { sendDocumentRequestEmail } from '@/lib/email/resend'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 
 const createRequestSchema = z.object({
   clientId: z.string().uuid('Please select a valid client'),
@@ -44,10 +44,10 @@ export async function createDocumentRequest(input: {
     return { error: 'Not authenticated' }
   }
 
-  // Get firm details including current subscription tier
+  // Get firm details including current subscription tier & status
   const { data: membership, error: memberError } = await supabase
     .from('organization_members')
-    .select('organization_id, organizations(name, plan)')
+    .select('organization_id, organizations(name, plan, subscription_status, trial_ends_at)')
     .eq('user_id', user.id)
     .single()
 
@@ -60,7 +60,7 @@ export async function createDocumentRequest(input: {
     : membership.organizations
 
   // Enforce monthly request cap for Starter (10) & Practice (50)
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
 
   if (planConfig.monthlyRequestLimit !== null) {
     const startOfMonth = new Date()
