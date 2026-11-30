@@ -1,8 +1,8 @@
-import { NextResponse } from 'next/server'
+﻿import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 
 function sanitizeSegment(value: string, fallback: string) {
   const cleaned = value
@@ -27,10 +27,10 @@ export async function GET(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // Verify membership & Firm plan tier
+  // Verify membership & active Firm plan tier
   const { data: membership, error: memberError } = await supabase
     .from('organization_members')
-    .select('organization_id, organizations(id, name, plan)')
+    .select('organization_id, organizations(id, name, plan, subscription_status, trial_ends_at)')
     .eq('user_id', user.id)
     .single()
 
@@ -42,10 +42,10 @@ export async function GET(
     ? membership.organizations[0]
     : membership.organizations
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
   if (!planConfig.features.zipExport) {
     return NextResponse.json(
-      { error: '1-Click ZIP Pack Export is available on the Firm (£39.99/mo) plan.' },
+      { error: '1-Click ZIP Pack Export requires an active Firm (£39.99/mo) plan.' },
       { status: 403 }
     )
   }

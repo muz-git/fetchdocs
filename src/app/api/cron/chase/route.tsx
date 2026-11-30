@@ -1,8 +1,8 @@
-import crypto from 'crypto'
+﻿import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendReminderEmail } from '@/lib/email/resend'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get('authorization')
@@ -32,14 +32,14 @@ export async function GET(request: Request) {
       continue
     }
 
-    // Check organization tier before doing reminder work
+    // Check organization active tier before doing reminder work
     const { data: org } = await admin
       .from('organizations')
-      .select('name, plan')
+      .select('name, plan, subscription_status, trial_ends_at')
       .eq('id', req.organization_id)
       .single()
 
-    const planConfig = getPlanConfig(org?.plan)
+    const planConfig = resolveEffectivePlan(org)
     if (!planConfig.features.automatedReminders) {
       skippedStarterCount++
       continue

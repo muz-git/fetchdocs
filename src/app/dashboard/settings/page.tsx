@@ -1,8 +1,8 @@
-import { Suspense } from 'react'
+﻿import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 import { BrandingForm } from './BrandingForm'
 
 async function SettingsContent() {
@@ -19,7 +19,7 @@ async function SettingsContent() {
 
   const { data: membership } = await supabase
     .from('organization_members')
-    .select('organization_id, organizations(id, name, plan, logo_url, brand_color)')
+    .select('organization_id, organizations(id, name, plan, subscription_status, trial_ends_at, logo_url, brand_color)')
     .eq('user_id', user.id)
     .single()
 
@@ -27,7 +27,7 @@ async function SettingsContent() {
     ? membership.organizations[0]
     : membership?.organizations
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
 
   return (
     <div className="space-y-6">

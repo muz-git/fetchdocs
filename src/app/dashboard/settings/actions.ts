@@ -1,9 +1,9 @@
-'use server'
+﻿'use server'
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 
 export async function updateFirmBranding(formData: FormData) {
   const supabase = await createClient()
@@ -17,7 +17,7 @@ export async function updateFirmBranding(formData: FormData) {
 
   const { data: membership, error: memberError } = await supabase
     .from('organization_members')
-    .select('organization_id, organizations(id, plan, logo_url)')
+    .select('organization_id, organizations(id, plan, subscription_status, trial_ends_at, logo_url)')
     .eq('user_id', user.id)
     .single()
 
@@ -29,12 +29,12 @@ export async function updateFirmBranding(formData: FormData) {
     ? membership.organizations[0]
     : membership.organizations
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
 
   if (!planConfig.features.customBranding) {
     return {
       error:
-        'Custom logo and portal branding requires the Practice (£19.99/mo) or Firm (£39.99/mo) plan.',
+        'Custom logo and portal branding requires an active Practice (£19.99/mo) or Firm (£39.99/mo) plan.',
     }
   }
 

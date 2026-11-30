@@ -1,11 +1,11 @@
-import { Suspense } from 'react'
+﻿import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { ArrowLeft, Mail, FolderArchive, Lock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 import { RequestReviewClient } from './RequestReviewClient'
 
 async function RequestDetailContent({
@@ -25,10 +25,10 @@ async function RequestDetailContent({
     redirect('/login')
   }
 
-  // Fetch firm plan for ZIP export tier-gating
+  // Fetch firm plan & active status for ZIP export tier-gating
   const { data: membership } = await supabase
     .from('organization_members')
-    .select('organizations(plan)')
+    .select('organizations(plan, subscription_status, trial_ends_at)')
     .eq('user_id', user.id)
     .single()
 
@@ -36,7 +36,7 @@ async function RequestDetailContent({
     ? membership.organizations[0]
     : membership?.organizations
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
 
   // RLS ensures the user can only fetch requests belonging to their firm
   const { data: request, error } = await supabase
@@ -145,13 +145,14 @@ async function RequestDetailContent({
                 </span>
               )
             ) : (
-              <span
+              <Link
+                href="/dashboard/billing"
                 title="Upgrade to the Firm (£39.99/mo) plan to download all client files in a single ZIP archive"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 <Lock className="h-3.5 w-3.5 text-amber-500" />
                 ZIP Export (Firm Plan)
-              </span>
+              </Link>
             )}
 
             <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 border border-slate-200 capitalize">
