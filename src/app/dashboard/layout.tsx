@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+﻿import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
@@ -70,6 +70,12 @@ async function Navbar() {
               Branding
             </Link>
             <Link
+              href="/dashboard/team"
+              className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              Team
+            </Link>
+            <Link
               href="/dashboard/billing"
               className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
@@ -118,6 +124,12 @@ async function Navbar() {
           className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
         >
           Branding
+        </Link>
+        <Link
+          href="/dashboard/team"
+          className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        >
+          Team
         </Link>
         <Link
           href="/dashboard/billing"

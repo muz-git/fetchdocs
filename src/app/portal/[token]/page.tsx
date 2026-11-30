@@ -1,10 +1,10 @@
-import { Suspense } from 'react'
+﻿import { Suspense } from 'react'
 import crypto from 'crypto'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { ShieldCheck, Calendar, Lock, AlertCircle, Clock } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getPlanConfig } from '@/lib/plans'
+import { resolveEffectivePlan } from '@/lib/plans'
 import { Logo } from '@/components/Logo'
 import { PortalChecklist } from './PortalChecklist'
 
@@ -85,7 +85,7 @@ async function PortalContent({
   const [{ data: org }, { data: client }, { data: items }] = await Promise.all([
     admin
       .from('organizations')
-      .select('name, plan, logo_url, brand_color')
+      .select('name, plan, subscription_status, trial_ends_at, logo_url, brand_color')
       .eq('id', request.organization_id)
       .maybeSingle(),
     admin
@@ -100,7 +100,7 @@ async function PortalContent({
       .order('created_at', { ascending: true }),
   ])
 
-  const planConfig = getPlanConfig(org?.plan)
+  const planConfig = resolveEffectivePlan(org)
   const useCustomBranding = planConfig.features.customBranding
   const accentColor = useCustomBranding && org?.brand_color ? org.brand_color : '#059669'
   const customLogoUrl = useCustomBranding ? org?.logo_url : null

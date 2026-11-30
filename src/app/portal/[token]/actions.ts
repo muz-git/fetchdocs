@@ -1,10 +1,12 @@
-'use server'
+﻿'use server'
 
 import crypto from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { resolveEffectivePlan } from '@/lib/plans'
 
-const MAX_FILE_SIZE = 15 * 1024 * 1024 // 15 MB
+const MAX_FILE_SIZE = 15 * 1024 * 1024 // 15 MB per file
+const BYTES_PER_GB = 1024 * 1024 * 1024
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'image/jpeg',
@@ -62,7 +64,37 @@ export async function uploadItemDocument(
     return { error: 'This upload link has expired. Please contact your accountant for a new link.' }
   }
 
-  // 2. Verify the item belongs to this exact request
+  // 2. Check organization storage quota before accepting the file
+  const [{ data: org }, { data: existingDocs, error: usageError }] = await Promise.all([
+    admin
+      .from('organizations')
+      .select('name, plan, subscription_status, trial_ends_at')
+      .eq('id', docRequest.organization_id)
+      .single(),
+    admin
+      .from('documents')
+      .select('file_size')
+      .eq('organization_id', docRequest.organization_id),
+  ])
+
+  if (usageError) {
+    return { error: 'Unable to verify practice storage capacity. Please try again.' }
+  }
+
+  const planConfig = resolveEffectivePlan(org)
+  const maxStorageBytes = planConfig.storageLimitGb * BYTES_PER_GB
+  const usedStorageBytes = (existingDocs ?? []).reduce(
+    (sum, doc) => sum + (Number(doc.file_size) || 0),
+    0
+  )
+
+  if (usedStorageBytes + file.size > maxStorageBytes) {
+    return {
+      error: `Upload paused: ${org?.name || 'your accounting practice'} has reached its ${planConfig.storageLimitGb} GB document storage limit. Please let your accountant know so they can expand their storage plan.`,
+    }
+  }
+
+  // 3. Verify the item belongs to this exact request
   const { data: item, error: itemError } = await admin
     .from('request_items')
     .select('id')
@@ -74,7 +106,7 @@ export async function uploadItemDocument(
     return { error: 'Checklist item not found for this request.' }
   }
 
-  // 3. Upload binary file to private Supabase Storage bucket
+  // 4. Upload binary file to private Supabase Storage bucket
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
   const storagePath = `${docRequest.organization_id}/${docRequest.id}/${item.id}/${Date.now()}-${safeName}`
   const arrayBuffer = await file.arrayBuffer()
@@ -91,7 +123,7 @@ export async function uploadItemDocument(
     return { error: `Storage upload failed: ${uploadError.message}` }
   }
 
-  // 4. Insert metadata into documents table
+  // 5. Insert metadata into documents table
   const { error: docInsertError } = await admin.from('documents').insert({
     organization_id: docRequest.organization_id,
     request_item_id: item.id,
@@ -105,13 +137,13 @@ export async function uploadItemDocument(
     return { error: docInsertError.message }
   }
 
-  // 5. Mark checklist item as 'received'
+  // 6. Mark checklist item as 'received'
   await admin
     .from('request_items')
     .update({ status: 'received' })
     .eq('id', item.id)
 
-  // 6. Check whether all items in this request are now received/approved
+  // 7. Check whether all items in this request are now received/approved
   const { data: allItems } = await admin
     .from('request_items')
     .select('status')
@@ -133,6 +165,7 @@ export async function uploadItemDocument(
   revalidatePath(`/portal/${rawToken}`)
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/requests')
+  revalidatePath('/dashboard/billing')
 
   return { success: true }
 }
